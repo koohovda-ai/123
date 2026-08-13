@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>植物大战僵尸 · 网页版</title>
+<style>
+  :root {
+    --wood: #8a5a2b;
+    --wood-dark: #6b4420;
+    --panel: #3e2a14;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    background: linear-gradient(180deg, #87ceeb 0%, #a8e0f5 45%, #7ec850 46%, #5aa73a 100%);
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    padding: 16px;
+  }
+  h1 {
+    color: #fff;
+    text-shadow: 2px 3px 0 #2e7d32, 4px 5px 8px rgba(0,0,0,.35);
+    letter-spacing: 6px;
+    font-size: 30px;
+  }
+  #game-wrap {
+    position: relative;
+    border: 6px solid var(--wood-dark);
+    border-radius: 12px;
+    box-shadow: 0 16px 40px rgba(0,0,0,.4);
+    background: #2f5d1f;
+    overflow: hidden;
+  }
+  #topbar {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    padding: 8px;
+    background: linear-gradient(180deg, var(--wood) 0%, var(--wood-dark) 100%);
+  }
+  #sun-counter {
+    width: 88px;
+    background: #fdf6d8;
+    border: 3px solid #b48a3c;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 4px;
+  }
+  #sun-counter .icon { font-size: 26px; line-height: 1; }
+  #sun-counter .num { font-weight: bold; font-size: 18px; color: #5b4200; }
+  #seeds { display: flex; gap: 6px; }
+  .seed {
+    width: 74px;
+    background: #d9c898;
+    border: 3px solid #8f7a45;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    padding: 4px 2px;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: transform .08s;
+  }
+  .seed:hover { transform: translateY(-2px); }
+  .seed.selected { border-color: #ffee58; box-shadow: 0 0 12px #ffee58; }
+  .seed.disabled { filter: grayscale(.8) brightness(.75); cursor: not-allowed; }
+  .seed .emoji { font-size: 26px; line-height: 1.1; pointer-events: none; }
+  .seed .name { font-size: 11px; color: #4a3a12; pointer-events: none; }
+  .seed .cost { font-size: 12px; font-weight: bold; color: #7a5b00; pointer-events: none; }
+  .seed .cooldown {
+    position: absolute;
+    left: 0; top: 0; width: 100%;
+    background: rgba(0,0,0,.55);
+    pointer-events: none;
+  }
+  #shovel {
+    width: 60px;
+    background: #c9b17e;
+    border: 3px solid #8f7a45;
+    border-radius: 10px;
+    font-size: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  #shovel.selected { border-color: #ff5252; box-shadow: 0 0 12px #ff5252; }
+  #wave-box {
+    flex: 1;
+    min-width: 140px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 6px;
+  }
+  #wave-label { color: #ffe9b0; font-size: 13px; text-align: right; text-shadow: 1px 1px 0 rgba(0,0,0,.5); }
+  #wave-bar {
+    height: 14px;
+    background: #52381b;
+    border: 2px solid #2e1f0e;
+    border-radius: 8px;
+    overflow: hidden;
+    direction: rtl;
+  }
+  #wave-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #9CCC65, #F44336);
+    transition: width .4s;
+  }
+  #canvas { display: block; cursor: pointer; }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,.68);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    z-index: 10;
+    text-align: center;
+    padding: 20px;
+  }
+  .overlay h2 { color: #fff; font-size: 42px; text-shadow: 3px 3px 0 rgba(0,0,0,.6); letter-spacing: 4px; }
+  .overlay p { color: #ffe9b0; font-size: 15px; line-height: 1.9; max-width: 560px; }
+  .overlay button {
+    font-family: inherit;
+    font-size: 20px;
+    letter-spacing: 4px;
+    padding: 12px 44px;
+    border: none;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #9CCC65, #558B2F);
+    color: #fff;
+    cursor: pointer;
+    box-shadow: 0 6px 0 #33691E, 0 10px 18px rgba(0,0,0,.4);
+    transition: transform .08s;
+  }
+  .overlay button:hover { transform: translateY(2px); }
+  .hidden { display: none !important; }
+  #tips { color: #eaffea; font-size: 13px; text-shadow: 1px 1px 2px rgba(0,0,0,.4); }
+</style>
+</head>
+<body>
+
+<h1>🌻 植物大战僵尸 · 网页版 🧟</h1>
+
+<div id="game-wrap">
+  <div id="topbar">
+    <div id="sun-counter">
+      <div class="icon">☀️</div>
+      <div class="num" id="sun-num">50</div>
+    </div>
+    <div id="seeds"></div>
+    <div id="shovel" title="铲子:点击后再点植物可移除">🪓</div>
+    <div id="wave-box">
+      <div id="wave-label">僵尸进度</div>
+      <div id="wave-bar"><div id="wave-fill"></div></div>
+    </div>
+  </div>
+  <canvas id="canvas" width="900" height="500"></canvas>
+
+  <div class="overlay" id="start-overlay">
+    <h2>植物大战僵尸</h2>
+    <p>
+      ☀️ 点击落下的阳光收集能量,向日葵也会生产阳光<br>
+      🌱 先点上方卡片选择植物,再点击草坪种植<br>
+      🫛 豌豆射手攻击 · ❄️ 寒冰射手减速 · 🥜 坚果墙抵挡 · 🍒 樱桃炸弹范围爆炸<br>
+      🪓 选中铲子可以移除植物 · 别让僵尸走进你的房子!
+    </p>
+    <button id="btn-start">开始游戏</button>
+  </div>
+
+  <div class="overlay hidden" id="end-overlay">
+    <h2 id="end-title"></h2>
+    <p id="end-text"></p>
+    <button id="btn-restart">再来一局</button>
+  </div>
+</div>
+
+<div id="tips">提示:数字键 1-5 快速选卡,Q 键选铲子,ESC 取消选择</div>
+
+<script>
+"use strict";
+
+/* ---------------- 基础常量 ---------------- */
+const COLS = 9, ROWS = 5;
+const CELL_W = 100, CELL_H = 100;
+const W = COLS * CELL_W, H = ROWS * CELL_H;
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+const PLANT_TYPES = {
+  sunflower:  { name: "向日葵",   emoji: "🌻", cost: 50,  hp: 80,  cooldown: 5,   desc: "生产阳光" },
+  peashooter: { name: "豌豆射手", emoji: "🫛", cost: 100, hp: 100, cooldown: 5,   desc: "发射豌豆" },
+  snowpea:    { name: "寒冰射手", emoji: "❄️", cost: 175, hp: 100, cooldown: 7,   desc: "减速僵尸" },
+  wallnut:    { name: "坚果墙",   emoji: "🥜", cost: 50,  hp: 400, cooldown: 12,  desc: "抵挡僵尸" },
+  cherry:     { name: "樱桃炸弹", emoji: "🍒", cost: 150, hp: 60,  cooldown: 20,  desc: "范围爆炸" },
+};
+const PLANT_ORDER = ["sunflower", "peashooter", "snowpea", "wallnut", "cherry"];
+
+const ZOMBIE_TYPES = {
+  normal: { hp: 100, speed: 13, damage: 28, color: "#9e9e9e" },
+  cone:   { hp: 200, speed: 13, damage: 28, color: "#9e9e9e" },
+  bucket: { hp: 320, speed: 12, damage: 32, color: "#9e9e9e" },
+  runner: { hp: 80,  speed: 26, damage: 24, color: "#aebdb0" },
+};
+
+const TOTAL_ZOMBIES = 32;   // 总出怪数,全部消灭即获胜
+
+/* ---------------- 音效(WebAudio 合成) ---------------- */
+let audioCtx = null;
+function beep(freq, dur, type = "square", vol = 0.05, slide = 0) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), audioCtx.currentTime + dur);
+    g.gain.setValueAtTime(vol, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch (e) { /* 音频不可用时静默 */ }
+}
+const sfx = {
+  plant:   () => beep(300, .12, "triangle", .08, 200),
+  shoot:   () => beep(700, .06, "square", .03, -200),
+  sun:     () => { beep(880, .1, "sine", .06); beep(1320, .12, "sine", .05); },
+  hit:     () => beep(200, .05, "sawtooth", .04),
+  boom:    () => beep(90, .5, "sawtooth", .12, -60),
+  shovel:  () => beep(150, .15, "square", .06, -80),
+  eat:     () => beep(120, .1, "sawtooth", .03),
+  lose:    () => beep(220, 1.2, "sawtooth", .1, -170),
+  win:     () => { beep(523, .18, "square", .07); setTimeout(() => beep(659, .18, "square", .07), 180); setTimeout(() => beep(784, .35, "square", .08), 360); },
+};
+
+/* ---------------- 游戏状态 ---------------- */
+let state;
+function freshState() {
+  return {
+    running: false,
+    over: false,
+    time: 0,
+    sun: 50,
+    grid: Array.from({ length: ROWS }, () => Array(COLS).fill(null)),
+    zombies: [],
+    peas: [],
+    suns: [],          // 场上可拾取的阳光
+    particles: [],
+    lawnmowers: Array.from({ length: ROWS }, (_, r) => ({ row: r, x: -34, active: false, used: false })),
+    selected: null,    // 选中的植物种类
+    shovel: false,
+    cooldowns: {},     // 各卡片剩余冷却
+    spawned: 0,
+    killed: 0,
+    nextSpawnAt: 8,    // 首只僵尸出现时间
+    nextSkySunAt: 5,
+    shake: 0,
+  };
+}
+
+/* ---------------- 顶栏 UI ---------------- */
+const seedsBox = document.getElementById("seeds");
+const sunNumEl = document.getElementById("sun-num");
+const shovelEl = document.getElementById("shovel");
+const waveFill = document.getElementById("wave-fill");
+const waveLabel = document.getElementById("wave-label");
+const seedEls = {};
+
+PLANT_ORDER.forEach((key, i) => {
+  const t = PLANT_TYPES[key];
+  const el = document.createElement("div");
+  el.className = "seed";
+  el.title = `${t.name}:${t.desc}(冷却 ${t.cooldown}s)`;
+  el.innerHTML = `
+    <div class="emoji">${t.emoji}</div>
+    <div class="name">${t.name}</div>
+    <div class="cost">☀️${t.cost}</div>
+    <div class="cooldown" style="height:0"></div>`;
+  el.addEventListener("click", () => selectSeed(key));
+  seedsBox.appendChild(el);
+  seedEls[key] = el;
+});
+
+function selectSeed(key) {
+  if (!state.running) return;
+  const t = PLANT_TYPES[key];
+  if ((state.cooldowns[key] || 0) > 0 || state.sun < t.cost) return;
+  state.shovel = false;
+  state.selected = state.selected === key ? null : key;
+  syncUI();
+}
+shovelEl.addEventListener("click", () => {
+  if (!state.running) return;
+  state.selected = null;
+  state.shovel = !state.shovel;
+  syncUI();
+});
+document.addEventListener("keydown", e => {
+  if (!state || !state.running) return;
+  const idx = "12345".indexOf(e.key);
+  if (idx >= 0) selectSeed(PLANT_ORDER[idx]);
+  if (e.key === "q" || e.key === "Q") { state.selected = null; state.shovel = !state.shovel; syncUI(); }
+  if (e.key === "Escape") { state.selected = null; state.shovel = false; syncUI(); }
+});
+
+function syncUI() {
+  sunNumEl.textContent = state.sun;
+  PLANT_ORDER.forEach(key => {
+    const t = PLANT_TYPES[key];
+    const el = seedEls[key];
+    const cd = state.cooldowns[key] || 0;
+    el.classList.toggle("selected", state.selected === key);
+    el.classList.toggle("disabled", cd > 0 || state.sun < t.cost);
+    el.querySelector(".cooldown").style.height = cd > 0 ? (cd / t.cooldown * 100) + "%" : "0";
+  });
+  shovelEl.classList.toggle("selected", state.shovel);
+  const progress = (state.killed / TOTAL_ZOMBIES) * 100;
+  waveFill.style.width = progress + "%";
+  waveLabel.textContent = state.killed >= TOTAL_ZOMBIES
+    ? "全部消灭!"
+    : `僵尸进度 ${state.killed}/${TOTAL_ZOMBIES}`;
+}
+
+/* ---------------- 出怪安排 ---------------- */
+function pickZombieType() {
+  const p = state.spawned / TOTAL_ZOMBIES; // 越往后越难
+  const r = Math.random();
+  if (p > .75 && r < .28) return "bucket";
+  if (p > .5 && r < .22) return "runner";
+  if (p > .3 && r < .38) return "cone";
+  return "normal";
+}
+function spawnZombie() {
+  const type = pickZombieType();
+  const def = ZOMBIE_TYPES[type];
+  state.zombies.push({
+    type, row: Math.floor(Math.random() * ROWS),
+    x: W + 30,
+    hp: def.hp, maxHp: def.hp,
+    speed: def.speed * (0.9 + Math.random() * 0.25),
+    slow: 0, eating: null, walk: Math.random() * 10,
+  });
+  state.spawned++;
+}
+function scheduleSpawns(dt) {
+  if (state.spawned >= TOTAL_ZOMBIES) return;
+  if (state.time < state.nextSpawnAt) return;
+  const p = state.spawned / TOTAL_ZOMBIES;
+  // 最后一波:一大群
+  if (p >= 0.8) {
+    const burst = Math.min(4, TOTAL_ZOMBIES - state.spawned);
+    for (let i = 0; i < burst; i++) spawnZombie();
+    state.nextSpawnAt = state.time + 6;
+    return;
+  }
+  spawnZombie();
+  const gap = 11 - p * 7 + Math.random() * 3; // 间隔逐渐缩短
+  state.nextSpawnAt = state.time + gap;
+}
+
+/* ---------------- 交互:种植 / 铲除 / 收集阳光 ---------------- */
+canvas.addEventListener("click", e => {
+  if (!state.running) return;
+  const rect = canvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) * (canvas.width / rect.width);
+  const my = (e.clientY - rect.top) * (canvas.height / rect.height);
+
+  // 1. 先尝试拾取阳光
+  for (let i = state.suns.length - 1; i >= 0; i--) {
+    const s = state.suns[i];
+    if (Math.hypot(mx - s.x, my - s.y) < 34) {
+      state.sun += 25;
+      state.suns.splice(i, 1);
+      sfx.sun();
+      spawnText(s.x, s.y, "+25", "#ffd600");
+      syncUI();
+      return;
+    }
+  }
+
+  const col = Math.floor(mx / CELL_W), row = Math.floor(my / CELL_H);
+  if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return;
+
+  // 2. 铲子
+  if (state.shovel) {
+    if (state.grid[row][col]) {
+      state.grid[row][col] = null;
+      sfx.shovel();
+      spawnParticles(col * CELL_W + 50, row * CELL_H + 55, "#6d4c41", 10);
+    }
+    state.shovel = false;
+    syncUI();
+    return;
+  }
+
+  // 3. 种植
+  if (!state.selected) return;
+  const key = state.selected;
+  const t = PLANT_TYPES[key];
+  if (state.grid[row][col] || state.sun < t.cost || (state.cooldowns[key] || 0) > 0) return;
+  state.grid[row][col] = {
+    type: key, row, col,
+    hp: t.hp, maxHp: t.hp,
+    timer: key === "sunflower" ? 4 : 0,   // 向日葵首个阳光更快
+    fuse: key === "cherry" ? 1.1 : 0,     // 樱桃引信
+    anim: Math.random() * 10,
+  };
+  state.sun -= t.cost;
+  state.cooldowns[key] = t.cooldown;
+  state.selected = null;
+  sfx.plant();
+  spawnParticles(col * CELL_W + 50, row * CELL_H + 80, "#8bc34a", 8);
+  syncUI();
+});
+
+/* ---------------- 特效 ---------------- */
+function spawnParticles(x, y, color, n) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, sp = 40 + Math.random() * 120;
+    state.particles.push({
+      x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60,
+      life: .5 + Math.random() * .4, maxLife: .9, color, size: 3 + Math.random() * 4,
+    });
+  }
+}
+function spawnText(x, y, text, color) {
+  state.particles.push({ x, y, vx: 0, vy: -40, life: .9, maxLife: .9, color, text });
+}
+
+/* ---------------- 更新逻辑 ---------------- */
+function cherryExplode(plant) {
+  const cx = plant.col * CELL_W + 50, cy = plant.row * CELL_H + 50;
+  state.grid[plant.row][plant.col] = null;
+  sfx.boom();
+  state.shake = .4;
+  spawnParticles(cx, cy, "#ff7043", 26);
+  spawnParticles(cx, cy, "#ffd600", 18);
+  for (const z of state.zombies) {
+    const zx = z.x, zy = z.row * CELL_H + 50;
+    if (Math.abs(z.row - plant.row) <= 1 && Math.abs(zx - cx) <= CELL_W * 1.5) {
+      z.hp -= 999;
+    }
+  }
+}
+
+function update(dt) {
+  state.time += dt;
+  if (state.shake > 0) state.shake = Math.max(0, state.shake - dt);
+
+  // 卡片冷却
+  for (const k in state.cooldowns) {
+    if (state.cooldowns[k] > 0) state.cooldowns[k] = Math.max(0, state.cooldowns[k] - dt);
+  }
+
+  // 天降阳光
+  if (state.time >= state.nextSkySunAt) {
+    state.nextSkySunAt = state.time + 8 + Math.random() * 5;
+    state.suns.push({
+      x: 60 + Math.random() * (W - 120),
+      y: -30,
+      targetY: 90 + Math.random() * (H - 160),
+      vy: 45, life: 12, bob: Math.random() * 10,
+    });
+  }
+  // 阳光下落与超时
+  for (let i = state.suns.length - 1; i >= 0; i--) {
+    const s = state.suns[i];
+    if (s.y < s.targetY) s.y = Math.min(s.targetY, s.y + s.vy * dt);
+    else { s.life -= dt; if (s.life <= 0) state.suns.splice(i, 1); }
+  }
+
+  scheduleSpawns(dt);
+
+  // 植物行为
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const p = state.grid[r][c];
+      if (!p) continue;
+      p.anim += dt;
+
+      if (p.type === "cherry") {
+        p.fuse -= dt;
+        if (p.fuse <= 0) cherryExplode(p);
+        continue;
+      }
+      if (p.type === "sunflower") {
+        p.timer -= dt;
+        if (p.timer <= 0) {
+          p.timer = 9 + Math.random() * 3;
+          state.suns.push({
+            x: c * CELL_W + 50 + (Math.random() * 30 - 15),
+            y: r * CELL_H + 40,
+            targetY: r * CELL_H + 55 + Math.random() * 20,
+            vy: 30, life: 12, bob: Math.random() * 10, fromFlower: true,
+          });
+        }
+      }
+      if (p.type === "peashooter" || p.type === "snowpea") {
+        const hasTarget = state.zombies.some(z => z.row === r && z.x > c * CELL_W + 30 && z.x < W + 60);
+        p.timer -= dt;
+        if (hasTarget && p.timer <= 0) {
+          p.timer = 1.4;
+          state.peas.push({
+            x: c * CELL_W + 78, y: r * CELL_H + 42, row: r,
+            speed: 340, damage: 20, frost: p.type === "snowpea",
+          });
+          sfx.shoot();
+          p.recoil = .12;
+        }
+      }
+      if (p.recoil > 0) p.recoil -= dt;
+    }
+  }
+
+  // 豌豆飞行与命中
+  for (let i = state.peas.length - 1; i >= 0; i--) {
+    const pea = state.peas[i];
+    pea.x += pea.speed * dt;
+    if (pea.x > W + 20) { state.peas.splice(i, 1); continue; }
+    for (const z of state.zombies) {
+      if (z.row === pea.row && z.hp > 0 && Math.abs(z.x - pea.x) < 24) {
+        z.hp -= pea.damage;
+        if (pea.frost) z.slow = 4;
+        sfx.hit();
+        spawnParticles(pea.x, pea.y, pea.frost ? "#81d4fa" : "#aed581", 5);
+        state.peas.splice(i, 1);
+        break;
+      }
+    }
+  }
+
+  // 僵尸行动
+  for (let i = state.zombies.length - 1; i >= 0; i--) {
+    const z = state.zombies[i];
+    if (z.hp <= 0) {
+      state.zombies.splice(i, 1);
+      state.killed++;
+      spawnParticles(z.x, z.row * CELL_H + 50, "#78909c", 14);
+      syncUI();
+      continue;
+    }
+    if (z.slow > 0) z.slow -= dt;
+    z.walk += dt;
+
+    // 小推车碰撞
+    const mower = state.lawnmowers[z.row];
+    if (mower.active && Math.abs(z.x - mower.x) < 42) {
+      z.hp = -1; // 下一帧清除并计数
+      continue;
+    }
+
+    // 是否在啃植物
+    const col = Math.floor((z.x - 20) / CELL_W);
+    let plant = null;
+    if (col >= 0 && col < COLS) plant = state.grid[z.row][col];
+    if (plant && z.x - 20 < col * CELL_W + 78) {
+      z.eating = plant;
+      const def = ZOMBIE_TYPES[z.type];
+      plant.hp -= def.damage * dt * (z.slow > 0 ? .5 : 1);
+      if (Math.floor(z.walk * 3) % 2 === 0 && Math.random() < dt * 4) sfx.eat();
+      if (plant.hp <= 0) {
+        state.grid[z.row][col] = null;
+        z.eating = null;
+      }
+    } else {
+      z.eating = null;
+      const def = ZOMBIE_TYPES[z.type];
+      z.x -= z.speed * (z.slow > 0 ? .45 : 1) * dt;
+    }
+
+    // 走到最左侧:触发小推车,否则输掉
+    if (z.x < 24) {
+      if (!mower.used) {
+        mower.used = true;
+        mower.active = true;
+        sfx.boom();
+        state.shake = .25;
+      } else if (z.x < -10) {
+        gameOver(false);
+        return;
+      }
+    }
+  }
+
+  // 小推车前进
+  for (const m of state.lawnmowers) {
+    if (m.active) {
+      m.x += 420 * dt;
+      if (m.x > W + 60) m.active = false;
+    }
+  }
+
+  // 粒子
+  for (let i = state.particles.length - 1; i >= 0; i--) {
+    const pt = state.particles[i];
+    pt.life -= dt;
+    if (pt.life <= 0) { state.particles.splice(i, 1); continue; }
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    if (!pt.text) pt.vy += 300 * dt;
+  }
+
+  // 胜利判定
+  if (state.killed >= TOTAL_ZOMBIES && state.zombies.length === 0) {
+    gameOver(true);
+  }
+}
+
+/* ---------------- 绘制 ---------------- */
+function drawLawn() {
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      ctx.fillStyle = (r + c) % 2 === 0 ? "#7cb342" : "#8bc34a";
+      ctx.fillRect(c * CELL_W, r * CELL_H, CELL_W, CELL_H);
+    }
+  }
+  // 悬停高亮
+  if ((state.selected || state.shovel) && hover.col >= 0) {
+    ctx.fillStyle = state.shovel ? "rgba(244,67,54,.25)" : "rgba(255,255,255,.28)";
+    ctx.fillRect(hover.col * CELL_W, hover.row * CELL_H, CELL_W, CELL_H);
+  }
+}
+
+function drawSun(x, y, t) {
+  ctx.save();
+  ctx.translate(x, y + Math.sin(t * 3) * 3);
+  ctx.rotate(t * .8);
+  ctx.fillStyle = "#ffb300";
+  for (let i = 0; i < 8; i++) {
+    ctx.rotate(Math.PI / 4);
+    ctx.beginPath();
+    ctx.moveTo(0, -14); ctx.lineTo(6, -26); ctx.lineTo(-6, -26);
+    ctx.closePath(); ctx.fill();
+  }
+  const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 18);
+  g.addColorStop(0, "#fff59d"); g.addColorStop(1, "#ffca28");
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function drawPlant(p) {
+  const x = p.col * CELL_W + 50, y = p.row * CELL_H + 50;
+  const sway = Math.sin(p.anim * 2.2) * 2;
+  ctx.save();
+  ctx.translate(x, y);
+
+  // 血量低时闪烁
+  if (p.hp < p.maxHp * .35 && Math.floor(p.anim * 6) % 2 === 0) ctx.globalAlpha = .6;
+
+  if (p.type === "sunflower") {
+    ctx.strokeStyle = "#33691e"; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(0, 42); ctx.quadraticCurveTo(sway, 20, sway, 2); ctx.stroke();
+    leaf(-10, 34, -1); leaf(10, 36, 1);
+    ctx.translate(sway, -6);
+    ctx.fillStyle = "#fdd835";
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2 + p.anim * .5;
+      ctx.beginPath();
+      ctx.ellipse(Math.cos(a) * 20, Math.sin(a) * 20, 9, 5, a, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = "#795548";
+    ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill();
+    face(0, 0, 10);
+  }
+
+  if (p.type === "peashooter" || p.type === "snowpea") {
+    const headColor = p.type === "snowpea" ? "#4fc3f7" : "#66bb6a";
+    const darker = p.type === "snowpea" ? "#0288d1" : "#388e3c";
+    ctx.strokeStyle = "#33691e"; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(0, 42); ctx.quadraticCurveTo(sway, 20, sway, 0); ctx.stroke();
+    leaf(-10, 34, -1); leaf(12, 36, 1);
+    ctx.translate(sway - (p.recoil > 0 ? 4 : 0), -8);
+    // 头
+    ctx.fillStyle = headColor;
+    ctx.beginPath(); ctx.arc(0, 0, 19, 0, Math.PI * 2); ctx.fill();
+    // 炮管
+    ctx.fillStyle = darker;
+    ctx.beginPath();
+    ctx.ellipse(20, -2, 12, 8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#1b5e20";
+    ctx.beginPath(); ctx.arc(28, -2, 5, 0, Math.PI * 2); ctx.fill();
+    // 眼睛
+    ctx.fillStyle = "#263238";
+    ctx.beginPath(); ctx.arc(2, -7, 2.6, 0, Math.PI * 2); ctx.fill();
+    if (p.type === "snowpea") { // 冰晶
+      ctx.strokeStyle = "#e1f5fe"; ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        const a = i * Math.PI / 3 + p.anim;
+        ctx.beginPath();
+        ctx.moveTo(-14 + Math.cos(a) * 4, -16 + Math.sin(a) * 4);
+        ctx.lineTo(-14 - Math.cos(a) * 4, -16 - Math.sin(a) * 4);
+        ctx.stroke();
+      }
+    }
+  }
+
+  if (p.type === "wallnut") {
+    const dmg = 1 - p.hp / p.maxHp;
+    ctx.fillStyle = "#a1782c";
+    ctx.beginPath(); ctx.ellipse(0, 8, 26, 34, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#c49a4a";
+    ctx.beginPath(); ctx.ellipse(-6, 2, 16, 24, -.2, 0, Math.PI * 2); ctx.fill();
+    face(0, 2, 12, dmg > .6);
+    // 裂纹
+    if (dmg > .3) crack(-8, -14, 10);
+    if (dmg > .6) { crack(10, 6, 14); crack(-4, 22, 10); }
+  }
+
+  if (p.type === "cherry") {
+    const pulse = 1 + Math.sin(p.anim * 18) * .08;
+    ctx.scale(pulse, pulse);
+    ctx.strokeStyle = "#33691e"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-10, -2); ctx.quadraticCurveTo(0, -26, 10, -4); ctx.stroke();
+    for (const dx of [-11, 11]) {
+      const g = ctx.createRadialGradient(dx - 3, 4, 2, dx, 8, 16);
+      g.addColorStop(0, "#ff8a80"); g.addColorStop(1, "#d32f2f");
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(dx, 8, 15, 0, Math.PI * 2); ctx.fill();
+    }
+    // 引信火花
+    ctx.fillStyle = "#ffd600";
+    ctx.beginPath(); ctx.arc(0, -22, 3 + Math.random() * 3, 0, Math.PI * 2); ctx.fill();
+  }
+
+  ctx.restore();
+
+  function leaf(lx, ly, dir) {
+    ctx.fillStyle = "#558b2f";
+    ctx.beginPath();
+    ctx.ellipse(lx, ly, 10, 5, dir * .5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  function face(fx, fy, s, worried) {
+    ctx.fillStyle = "#263238";
+    ctx.beginPath(); ctx.arc(fx - s * .4, fy - s * .25, 2.4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(fx + s * .4, fy - s * .25, 2.4, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#263238"; ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (worried) ctx.arc(fx, fy + s * .7, s * .35, Math.PI * 1.15, Math.PI * 1.85);
+    else ctx.arc(fx, fy + s * .2, s * .4, .25, Math.PI - .25);
+    ctx.stroke();
+  }
+  function crack(cx, cy, len) {
+    ctx.strokeStyle = "#5d4037"; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + len * .4, cy + len * .5);
+    ctx.lineTo(cx + len * .2, cy + len);
+    ctx.stroke();
+  }
+}
+
+function drawZombie(z) {
+  const y = z.row * CELL_H + 52;
+  const step = Math.sin(z.walk * (z.eating ? 14 : 6));
+  ctx.save();
+  ctx.translate(z.x, y + Math.abs(step) * -2);
+  if (z.slow > 0) { ctx.shadowColor = "#4fc3f7"; ctx.shadowBlur = 12; }
+
+  const skin = z.slow > 0 ? "#90a4ae" : "#a5b6a0";
+
+  // 腿
+  ctx.strokeStyle = "#4e4439"; ctx.lineWidth = 7;
+  ctx.beginPath(); ctx.moveTo(-6, 22); ctx.lineTo(-6 + step * 6, 44); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(6, 22); ctx.lineTo(6 - step * 6, 44); ctx.stroke();
+  // 身体
+  ctx.fillStyle = "#6d5c49";
+  ctx.fillRect(-14, -6, 28, 32);
+  ctx.fillStyle = "#7d6b55";
+  ctx.fillRect(-14, -6, 28, 12);
+  // 伸出的手臂
+  ctx.strokeStyle = skin; ctx.lineWidth = 6;
+  const armSwing = z.eating ? Math.sin(z.walk * 14) * 6 : Math.sin(z.walk * 4) * 3;
+  ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(-30, 6 + armSwing); ctx.stroke();
+  ctx.fillStyle = skin;
+  ctx.beginPath(); ctx.arc(-31, 6 + armSwing, 4, 0, Math.PI * 2); ctx.fill();
+  // 头
+  ctx.fillStyle = skin;
+  ctx.beginPath(); ctx.arc(0, -22, 15, 0, Math.PI * 2); ctx.fill();
+  // 眼睛与嘴
+  ctx.fillStyle = "#fff";
+  ctx.beginPath(); ctx.arc(-6, -25, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(3, -25, 3.4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#c62828";
+  ctx.beginPath(); ctx.arc(-6, -25, 1.8, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(3, -25, 1.5, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#37474f"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-8, -14); ctx.lineTo(6, -13 + (z.eating ? step * 2 : 0)); ctx.stroke();
+
+  // 帽子
+  if (z.type === "cone") {
+    ctx.fillStyle = "#ef6c00";
+    ctx.beginPath();
+    ctx.moveTo(0, -56); ctx.lineTo(12, -32); ctx.lineTo(-12, -32);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#e65100";
+    ctx.fillRect(-13, -34, 26, 4);
+  }
+  if (z.type === "bucket") {
+    ctx.fillStyle = "#78909c";
+    ctx.beginPath();
+    ctx.moveTo(-12, -52); ctx.lineTo(12, -52); ctx.lineTo(15, -30); ctx.lineTo(-15, -30);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#546e7a";
+    ctx.fillRect(-15, -33, 30, 3);
+  }
+  if (z.type === "runner") { // 头带
+    ctx.fillStyle = "#d32f2f";
+    ctx.fillRect(-14, -32, 28, 5);
+  }
+
+  // 血条
+  const ratio = Math.max(0, z.hp / z.maxHp);
+  if (ratio < 1) {
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "rgba(0,0,0,.5)";
+    ctx.fillRect(-16, -46, 32, 5);
+    ctx.fillStyle = ratio > .5 ? "#8bc34a" : ratio > .25 ? "#ffb300" : "#e53935";
+    ctx.fillRect(-16, -46, 32 * ratio, 5);
+  }
+  ctx.restore();
+}
+
+function drawMower(m) {
+  const y = m.row * CELL_H + 72;
+  ctx.save();
+  ctx.translate(m.x, y);
+  ctx.fillStyle = "#c62828";
+  ctx.fillRect(-16, -14, 30, 16);
+  ctx.fillStyle = "#8d6e63";
+  ctx.fillRect(8, -24, 5, 12);
+  ctx.fillStyle = "#263238";
+  ctx.beginPath(); ctx.arc(-8, 6, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(8, 6, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#90a4ae";
+  ctx.beginPath(); ctx.arc(-8, 6, 3, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(8, 6, 3, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function draw() {
+  ctx.save();
+  if (state.shake > 0) {
+    ctx.translate((Math.random() - .5) * 8 * state.shake * 2, (Math.random() - .5) * 8 * state.shake * 2);
+  }
+
+  drawLawn();
+
+  // 小推车
+  for (const m of state.lawnmowers) if (!m.used || m.active) drawMower(m);
+
+  // 植物
+  for (let r = 0; r < ROWS; r++)
+    for (let c = 0; c < COLS; c++)
+      if (state.grid[r][c]) drawPlant(state.grid[r][c]);
+
+  // 豌豆
+  for (const pea of state.peas) {
+    ctx.fillStyle = pea.frost ? "#4fc3f7" : "#7cb342";
+    ctx.beginPath(); ctx.arc(pea.x, pea.y, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.5)";
+    ctx.beginPath(); ctx.arc(pea.x - 2, pea.y - 3, 3, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // 僵尸(按行排序,视觉上更自然)
+  [...state.zombies].sort((a, b) => a.row - b.row).forEach(drawZombie);
+
+  // 阳光
+  for (const s of state.suns) drawSun(s.x, s.y, state.time + s.bob);
+
+  // 粒子与飘字
+  for (const pt of state.particles) {
+    ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+    if (pt.text) {
+      ctx.fillStyle = pt.color;
+      ctx.font = "bold 18px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(pt.text, pt.x, pt.y);
+    } else {
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // 种植预览
+  if (state.selected && hover.col >= 0 && !state.grid[hover.row][hover.col]) {
+    ctx.globalAlpha = .5;
+    drawPlant({
+      type: state.selected, row: hover.row, col: hover.col,
+      hp: 1, maxHp: 1, anim: state.time, fuse: 99, timer: 99,
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  ctx.restore();
+}
+
+/* ---------------- 悬停跟踪 ---------------- */
+const hover = { col: -1, row: -1 };
+canvas.addEventListener("mousemove", e => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) * (canvas.width / rect.width);
+  const my = (e.clientY - rect.top) * (canvas.height / rect.height);
+  hover.col = Math.floor(mx / CELL_W);
+  hover.row = Math.floor(my / CELL_H);
+  if (hover.col < 0 || hover.col >= COLS || hover.row < 0 || hover.row >= ROWS) {
+    hover.col = hover.row = -1;
+  }
+});
+canvas.addEventListener("mouseleave", () => { hover.col = hover.row = -1; });
+
+/* ---------------- 主循环与开始/结束 ---------------- */
+let lastTime = 0;
+function loop(ts) {
+  if (!state.running) return;
+  const dt = Math.min(.05, (ts - lastTime) / 1000 || 0);
+  lastTime = ts;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+function startGame() {
+  state = freshState();
+  state.running = true;
+  document.getElementById("start-overlay").classList.add("hidden");
+  document.getElementById("end-overlay").classList.add("hidden");
+  syncUI();
+  lastTime = performance.now();
+  requestAnimationFrame(loop);
+}
+
+function gameOver(win) {
+  if (state.over) return;
+  state.over = true;
+  state.running = false;
+  draw();
+  (win ? sfx.win : sfx.lose)();
+  const overlay = document.getElementById("end-overlay");
+  document.getElementById("end-title").textContent = win ? "🏆 胜利!" : "🧟 僵尸吃掉了你的脑子…";
+  document.getElementById("end-text").textContent = win
+    ? `你成功守住了草坪,消灭了全部 ${TOTAL_ZOMBIES} 只僵尸!`
+    : `你消灭了 ${state.killed}/${TOTAL_ZOMBIES} 只僵尸,再接再厉!`;
+  overlay.classList.remove("hidden");
+}
+
+document.getElementById("btn-start").addEventListener("click", startGame);
+document.getElementById("btn-restart").addEventListener("click", startGame);
+
+/* 初始画面:画一次静态草坪 */
+state = freshState();
+draw();
+syncUI();
+</script>
+</body>
+</html>
